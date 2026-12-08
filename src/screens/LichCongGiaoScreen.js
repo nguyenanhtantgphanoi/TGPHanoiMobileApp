@@ -1070,17 +1070,15 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
     if (loading) return <View style={styles.loadingContainer}><ActivityIndicator size="large" color="#007AFF" /></View>;
 
     return (
-        <View style={{ flex: 1 }}>
+        <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
             <ImageBackground source={require('../../assets/images/11.jpg')} style={styles.container}>
                 <PagerView
                     ref={pagerRef}
                     style={[
                         styles.mainPager,
-                        {
-                            height: (allDays[currentDayIndex]?.date && dayCardHeights[allDays[currentDayIndex].date])
-                                ? dayCardHeights[allDays[currentDayIndex].date]
-                                : 600
-                        }
+                        allDays[currentDayIndex]?.date && dayCardHeights[allDays[currentDayIndex].date]
+                            ? { height: dayCardHeights[allDays[currentDayIndex].date] }
+                            : {}
                     ]}
                     initialPage={initialIndex}
                     offscreenPageLimit={1}
@@ -1097,7 +1095,7 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                     }}
                 >
                     {allDays.map((day, i) => (
-                        <ScrollView key={`${day.date}-${i}`} style={{ flex: 1, width: '100%' }} contentContainerStyle={{ alignItems: 'center', paddingBottom: 20 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
+                        <View key={`${day.date}-${i}`} style={{ flex: 0, width: '100%', alignItems: 'center', paddingBottom: 20 }}>
                             <DayCard
                                 item={day}
                                 insets={insets}
@@ -1108,7 +1106,7 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                                 actionButtonColors={actionButtonColors}
                                 onCardHeightChange={handleDayCardHeightChange}
                             />
-                        </ScrollView>
+                        </View>
                     ))}
                 </PagerView>
 
@@ -1296,7 +1294,7 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                             </View>
                         </Modal>
             </ImageBackground>
-        </View>
+        </ScrollView>
     );
 });
 
@@ -1307,7 +1305,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingBottom: 16,
     },
-    mainPager: { width: '100%' },
+    mainPager: { width: '100%', flex: 0 },
     loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     page: { width: '100%', flex: 0, alignItems: 'center', justifyContent: 'flex-start' },
     topBlock: { width: '100%', flex: 0, backgroundColor: 'rgba(255,255,255,0.75)', padding: 20, alignItems: 'center', borderTopLeftRadius: 30, borderTopRightRadius: 30 },
