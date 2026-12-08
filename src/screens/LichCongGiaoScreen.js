@@ -1090,6 +1090,9 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                     ref={pagerRef}
                     style={[
                         styles.mainPager,
+                        {
+                            minHeight: 400,
+                        },
                         allDays[currentDayIndex]?.date && dayCardHeights[allDays[currentDayIndex].date]
                             ? { height: dayCardHeights[allDays[currentDayIndex].date] }
                             : {}
@@ -1109,7 +1112,7 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                     }}
                 >
                     {allDays.map((day, i) => (
-                        <View key={`${day.date}-${i}`} style={{ flex: 0, width: '100%', alignItems: 'center', paddingBottom: 20 }}>
+                        <View key={`${day.date}-${i}`} style={{ flex: 0, width: '100%', alignItems: 'center', paddingBottom: 20, minHeight: 400 }}>
                             <DayCard
                                 item={day}
                                 insets={insets}
