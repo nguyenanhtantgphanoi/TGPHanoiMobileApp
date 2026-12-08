@@ -1076,9 +1076,11 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                     ref={pagerRef}
                     style={[
                         styles.mainPager,
-                        allDays[currentDayIndex]?.date && dayCardHeights[allDays[currentDayIndex].date]
-                            ? { height: dayCardHeights[allDays[currentDayIndex].date] }
-                            : {}
+                        {
+                            height: (allDays[currentDayIndex]?.date && dayCardHeights[allDays[currentDayIndex].date])
+                                ? dayCardHeights[allDays[currentDayIndex].date]
+                                : 600
+                        }
                     ]}
                     initialPage={initialIndex}
                     offscreenPageLimit={1}
@@ -1095,7 +1097,7 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                     }}
                 >
                     {allDays.map((day, i) => (
-                        <View key={`${day.date}-${i}`} style={{ flex: 0 }}>
+                        <ScrollView key={`${day.date}-${i}`} style={{ flex: 1, width: '100%' }} contentContainerStyle={{ alignItems: 'center', paddingBottom: 20 }} showsVerticalScrollIndicator={false} nestedScrollEnabled>
                             <DayCard
                                 item={day}
                                 insets={insets}
@@ -1106,7 +1108,7 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                                 actionButtonColors={actionButtonColors}
                                 onCardHeightChange={handleDayCardHeightChange}
                             />
-                        </View>
+                        </ScrollView>
                     ))}
                 </PagerView>
 
@@ -1299,7 +1301,7 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
 });
 
 const styles = StyleSheet.create({
-    container: { flex: 0, flexDirection: 'column' },
+    container: { flex: 1, flexDirection: 'column' },
     screenScroll: { flex: 1 },
     screenScrollContent: {
         alignItems: 'center',
