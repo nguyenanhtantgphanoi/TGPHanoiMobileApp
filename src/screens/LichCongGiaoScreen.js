@@ -14,6 +14,7 @@ import {
     StatusBar,
     Platform,
     useWindowDimensions,
+    FlatList,
 } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import axios from 'axios';
@@ -49,11 +50,6 @@ const DEFAULT_ACTION_BUTTON_COLORS = {
 const DEFAULT_QUICK_UTILITIES = [
 
 ];
-const getBaseMainPagerHeight = (screenHeight, platformOS) => (
-    platformOS === 'android'
-        ? Math.max(500, Math.floor(screenHeight * 0.82))
-        : Math.max(420, Math.floor(screenHeight * 0.74))
-);
 
 const DATE_KEY_PATTERN = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
 
@@ -115,9 +111,6 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
     const resolvedActionButtonColors = actionButtonColors || DEFAULT_ACTION_BUTTON_COLORS;
 
     const [activeLeIndex, setActiveLeIndex] = useState(0);
-    // State quản lý chiều cao để PagerView co giãn theo nội dung
-    const [contentHeight, setContentHeight] = useState(160);
-    const [pageContentHeights, setPageContentHeights] = useState({});
     const [xuChauLuotMeasuredHeight, setXuChauLuotMeasuredHeight] = useState(0);
     const [dotsMeasuredHeight, setDotsMeasuredHeight] = useState(0);
 
@@ -165,77 +158,10 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
     const reservedDotsHeight = listLe.length > 1
         ? Math.max(18, dotsMeasuredHeight)
         : 0;
-    const estimatedPageHeights = useMemo(() => {
-        const horizontalPadding = isVerySmall ? 10 : 15;
-        const textWidth = Math.max(150, responsiveBottomWidth - horizontalPadding * 2 - 20);
-        const titleFontSize = isVerySmall ? 17 : 20;
-        const summaryFontSize = isVerySmall ? 14 : 16;
-        const quoteFontSize = isVerySmall ? 14 : 16;
-
-        return listLe.map((le, idx) => {
-            const displayBd1 = (idx === 0 && item.bd_1) ? item.bd_1 : (le.ban_van?.bd1_le_trich_tu || le.bd_1 || '');
-            const displayBd2 = (idx === 0 && item.bd_2) ? item.bd_2 : (le.ban_van?.bd2_trich_tu || le.bd_2 || '');
-            const displayTm = (idx === 0 && item.tin_mung) ? item.tin_mung : (le.ban_van?.phuc_am_trich_tu || le.tin_mung || '');
-            const summaryText = `${displayBd1}${displayBd2 ? `; ${displayBd2}` : ''}${displayTm ? `; ${displayTm}` : ''}`.trim();
-            const quoteText = le.ban_van?.cau_phuc_am_tom_gon || (le.cau_loi_chua ? `"${le.cau_loi_chua}"` : '');
-            const titleText = (le.title || '').trim();
-
-            const hasContent = Boolean(titleText || summaryText || quoteText);
-            if (!hasContent) {
-                return 0;
-            }
-
-            const titleHeight = estimateTextHeight(titleText, titleFontSize, titleFontSize * 1.25, textWidth, 0.5);
-            const summaryHeight = estimateTextHeight(summaryText, summaryFontSize, summaryFontSize * 1.35, textWidth, 0.53);
-            const quoteHeight = estimateTextHeight(quoteText, quoteFontSize, quoteFontSize * 1.45, textWidth, 0.5);
-
-            const topPad = 15;
-            const bottomPad = isVeryShort ? 12 : 18;
-            const infoBlockHeight = 78;
-            const summarySpacing = summaryHeight > 0 ? 10 : 0;
-            const quoteSpacing = quoteHeight > 0 ? (isVeryShort ? 6 : 10) : 0;
-            const spacingHeight = summarySpacing + quoteSpacing + 14;
-
-            return Math.ceil(topPad + titleHeight + infoBlockHeight + summaryHeight + quoteHeight + spacingHeight + bottomPad);
-        });
-    }, [listLe, item.bd_1, item.bd_2, item.tin_mung, responsiveBottomWidth, isVerySmall, isVeryShort]);
 
     const scaledTitleFontSize = isVerySmall ? 17 : 20;
     const scaledSummaryFontSize = isVerySmall ? 14 : 16;
     const scaledQuoteFontSize = isVerySmall ? 14 : 16;
-
-    const getPagerHeightForPage = (pageIndex, fallbackHeight) => {
-        const estimatedHeight = estimatedPageHeights[pageIndex] ?? 0;
-        const measuredHeight = pageContentHeights[pageIndex] ?? fallbackHeight;
-        const rawHeight = Math.max(estimatedHeight, measuredHeight || 0);
-        if (!rawHeight) return 0;
-        return rawHeight;
-    };
-
-    // Measure page content so PagerView keeps a stable height and inner content can scroll if needed.
-    const onPageContentSizeChange = (pageIndex, contentSizeHeight) => {
-        const layoutHeight = Math.ceil(contentSizeHeight || 0);
-        if (!layoutHeight) return;
-
-        setPageContentHeights(prev => {
-            if (prev[pageIndex] === layoutHeight) return prev;
-            return { ...prev, [pageIndex]: layoutHeight };
-        });
-
-        if (pageIndex === activeLeIndex) {
-            const nextHeight = getPagerHeightForPage(pageIndex, layoutHeight);
-            if (nextHeight !== contentHeight) {
-                setContentHeight(nextHeight);
-            }
-        }
-    };
-
-    useEffect(() => {
-        const nextHeight = getPagerHeightForPage(activeLeIndex);
-        if (nextHeight !== contentHeight) {
-            setContentHeight(nextHeight);
-        }
-    }, [activeLeIndex, pageContentHeights, estimatedPageHeights]);
 
     const lunarChi = ["Thân", "Dậu", "Tuất", "Hợi", "Tý", "Sửu", "Dần", "Mão", "Thìn", "Tỵ", "Ngọ", "Mùi"]
     const lunarCan = ["Canh", "Tân", "Nhâm", "Quý", "Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ"]
@@ -245,7 +171,6 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
             style={[
                 styles.page,
                 styles.container_x,
-                { flex: 0 },
                 Platform.OS === 'android' && { paddingTop: topNavigatorOffset },
                 (isVeryShort || isCompactHeight) && { justifyContent: 'flex-start' }
             ]}
@@ -328,13 +253,14 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
                     },
                 ]}
             >
-                {/* Gán chiều cao động contentHeight vào PagerView */}
-                <PagerView
-                    style={[styles.pagerLe, { height: contentHeight }]}
-                    initialPage={0}
-                    onPageSelected={e => setActiveLeIndex(e.nativeEvent.position)}
-                >
-                    {listLe.map((le, idx) => {
+                <FlatList
+                    scrollEnabled={false}
+                    data={listLe}
+                    keyExtractor={(_, idx) => `le-sub-item-${idx}`}
+                    style={styles.leListContainer}
+                    contentContainerStyle={styles.leListContent}
+                    ItemSeparatorComponent={() => <View style={styles.leItemSeparator} />}
+                    renderItem={({ item: le, index: idx }) => {
                         const displayTitle = le.title;
                         const displayBd1 = (idx === 0 && item.bd_1) ? item.bd_1 : (le.ban_van?.bd1_le_trich_tu || le.bd_1);
                         const displayBd2 = (idx === 0 && item.bd_2) ? item.bd_2 : (le.ban_van?.bd2_trich_tu || le.bd_2);
@@ -344,59 +270,48 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
                         const isLeItemEmpty = !String(displayTitle || '').trim() && !displaySummary && !displayQuote;
 
                         if (isLeItemEmpty) {
-                            return <View key={`le-sub-item-${idx}`} style={{ height: 0 }} />;
+                            return <View style={{ width: 0, height: 0 }} />;
                         }
 
                         return (
-                            <ScrollView
-                                key={`le-sub-item-${idx}`}
-                                style={styles.lePageScroll}
-                                nestedScrollEnabled
-                                showsVerticalScrollIndicator={false}
-                                onContentSizeChange={(_, heightValue) => onPageContentSizeChange(idx, heightValue)}
-                                contentContainerStyle={[styles.lePage, { paddingBottom: isVeryShort ? 2 : 6, paddingHorizontal: isVerySmall ? 10 : 15 }]}
+                            <TouchableOpacity
+                                activeOpacity={0.9}
+                                onPress={() => { setSelectedLe(le); setModalVisible(true); }}
+                                style={[styles.lePage, { 
+                                    paddingBottom: isVeryShort ? 8 : 12, 
+                                    paddingHorizontal: isVerySmall ? 10 : 15,
+                                    paddingTop: 12
+                                }]}
                             >
-                                <TouchableOpacity
-                                    activeOpacity={0.9}
-                                    onPress={() => { setSelectedLe(le); setModalVisible(true); }}
-                                >
-                                    {!!String(displayTitle || '').trim() && (
-                                        <Text style={[styles.titleText, { fontSize: scaledTitleFontSize, lineHeight: Math.round(scaledTitleFontSize * 1.2) }]}>{displayTitle}</Text>
-                                    )}
-                                    <View style={styles.infoRow}>
+                                {/* Hàng 1: Cột trái (mau_ao_le + bac_le) và Cột phải (Title + displaySummary) */}
+                                <View style={styles.leItemRow}>
+                                    <View style={styles.leItemLeftCol}>
                                         <Image source={renderAoLe(le.mau_ao_le)} style={styles.aoLeIcon} />
                                         <View style={styles.tag}><Text style={styles.tagText}>Lễ {le.bac_le}</Text></View>
                                     </View>
-                                    {!!displaySummary && (
-                                        <View style={styles.summaryContainer}>
+                                    
+                                    <View style={styles.leItemRightCol}>
+                                        {!!String(displayTitle || '').trim() && (
+                                            <Text style={[styles.titleText, { fontSize: scaledTitleFontSize, lineHeight: Math.round(scaledTitleFontSize * 1.2) }]}>{displayTitle}</Text>
+                                        )}
+                                        {!!displaySummary && (
                                             <Text style={[styles.summaryText, { fontSize: scaledSummaryFontSize, lineHeight: Math.round(scaledSummaryFontSize * 1.35) }]}>
                                                 <Text style={styles.highlightText}>{displaySummary}</Text>
                                             </Text>
-                                        </View>
-                                    )}
-                                    {!!displayQuote && (
-                                        <Text style={[styles.highlightText, { marginTop: isVeryShort ? 6 : 10, fontStyle: 'italic', textAlign: 'center', fontSize: scaledQuoteFontSize, lineHeight: Math.round(scaledQuoteFontSize * 1.45) }]}>
-                                            {displayQuote}
-                                        </Text>
-                                    )}
-                                </TouchableOpacity>
-                            </ScrollView>
+                                        )}
+                                    </View>
+                                </View>
+                                
+                                {/* Hàng 2: Quote */}
+                                {!!displayQuote && (
+                                    <Text style={[styles.highlightText, { marginTop: isVeryShort ? 6 : 10, fontStyle: 'italic', textAlign: 'center', fontSize: scaledQuoteFontSize, lineHeight: Math.round(scaledQuoteFontSize * 1.45) }]}>
+                                        {displayQuote}
+                                    </Text>
+                                )}
+                            </TouchableOpacity>
                         );
-                    })}
-                </PagerView>
-
-                {listLe.length > 1 && (
-                    <View
-                        style={styles.dotsContainer}
-                        onLayout={(event) => {
-                            const h = Math.ceil(event.nativeEvent.layout.height || 0);
-                            if (h && h !== dotsMeasuredHeight) setDotsMeasuredHeight(h);
-                        }}
-                    >
-                        {listLe.map((_, i) => (<View key={`dot-${i}`} style={[styles.dot, activeLeIndex === i ? styles.activeDot : styles.inactiveDot]} />))}
-                    </View>
-                )}
-
+                    }}
+                />
                 {hasXuChauLuot && (
                     <View
                         style={styles.chauLuotContainer}
@@ -444,7 +359,6 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
     const [quickUtilityHtmlTitle, setQuickUtilityHtmlTitle] = useState('Tiện ích');
     const [quickUtilityHtmlContent, setQuickUtilityHtmlContent] = useState('');
     const [showUtilitySwipeHint, setShowUtilitySwipeHint] = useState(false);
-    const [mainPagerHeight, setMainPagerHeight] = useState(getBaseMainPagerHeight(screenHeight, Platform.OS));
     const [dayCardHeights, setDayCardHeights] = useState({});
     const updatedAtCheckedDayKeysRef = useRef(new Set());
     const dataVersionsPromiseRef = useRef(null);
@@ -1108,14 +1022,9 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
     const currentDate = currentDay?.date ? parseLocalCalendarDate(currentDay.date) : null;
     const isCurrentDayToday = toDateKey(currentDay?.date) === toDateKey(new Date());
     const androidTopNavigatorOffset = Platform.OS === 'android' ? 65 + insets.top : 0;
-    const baseMainPagerHeight = getBaseMainPagerHeight(screenHeight, Platform.OS);
 
     const middleBlockReservedSpace = 10;
     const middleButtonFontSize = screenHeight < 720 ? 12 : 13;
-
-    useEffect(() => {
-        setMainPagerHeight(baseMainPagerHeight);
-    }, [baseMainPagerHeight]);
 
     useEffect(() => {
         setDayCardHeights({});
@@ -1127,11 +1036,6 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
             if (prev[dayKey] === measuredHeight) return prev;
             return { ...prev, [dayKey]: measuredHeight };
         });
-
-        const currentDayKey = allDays[currentDayIndex]?.date;
-        if (currentDayKey === dayKey) {
-            setMainPagerHeight(Math.max(baseMainPagerHeight, measuredHeight));
-        }
     };
 
     const handleOpenQuickUtility = (item) => {
@@ -1168,154 +1072,153 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
     return (
         <View style={{ flex: 1 }}>
             <ImageBackground source={require('../../assets/images/11.jpg')} style={styles.container}>
-                <ScrollView
-                    style={styles.screenScroll}
-                    contentContainerStyle={[styles.screenScrollContent, { paddingBottom: Math.max(insets.bottom + 16, 16) }]}
-                    showsVerticalScrollIndicator={false}
+                <PagerView
+                    ref={pagerRef}
+                    style={[
+                        styles.mainPager,
+                        allDays[currentDayIndex]?.date && dayCardHeights[allDays[currentDayIndex].date]
+                            ? { height: dayCardHeights[allDays[currentDayIndex].date] }
+                            : {}
+                    ]}
+                    initialPage={initialIndex}
+                    offscreenPageLimit={1}
+                    onPageScrollStateChanged={(e) => {
+                        if (e?.nativeEvent?.pageScrollState === 'dragging') {
+                            hasUserDraggedPagerRef.current = true;
+                        }
+                    }}
+                    onPageSelected={(e) => {
+                        const nextIndex = e.nativeEvent.position;
+                        setCurrentDayIndex(nextIndex);
+                        const nextDayKey = allDays[nextIndex]?.date;
+                        currentDayKeyRef.current = nextDayKey || currentDayKeyRef.current;
+                    }}
                 >
-                        <PagerView
-                            ref={pagerRef}
-                            style={[styles.mainPager, { height: mainPagerHeight }]}
-                            initialPage={initialIndex}
-                            offscreenPageLimit={1}
-                            onPageScrollStateChanged={(e) => {
-                                if (e?.nativeEvent?.pageScrollState === 'dragging') {
-                                    hasUserDraggedPagerRef.current = true;
-                                }
-                            }}
-                            onPageSelected={(e) => {
-                                const nextIndex = e.nativeEvent.position;
-                                setCurrentDayIndex(nextIndex);
-                                const nextDayKey = allDays[nextIndex]?.date;
-                                currentDayKeyRef.current = nextDayKey || currentDayKeyRef.current;
-                                setMainPagerHeight(Math.max(baseMainPagerHeight, dayCardHeights[nextDayKey] || 0));
-                            }}
-                        >
-                            {allDays.map((day, i) => (
-                                <View key={`${day.date}-${i}`}>
-                                    <DayCard
-                                        item={day}
-                                        insets={insets}
-                                        topNavigatorOffset={androidTopNavigatorOffset}
-                                        setSelectedLe={setSelectedLe}
-                                        setModalVisible={setModalVisible}
-                                        middleBlockReservedSpace={middleBlockReservedSpace}
-                                        actionButtonColors={actionButtonColors}
-                                        onCardHeightChange={handleDayCardHeightChange}
-                                    />
-                                </View>
-                            ))}
-                        </PagerView>
-
-                        <View
-                            style={[
-                                styles.externalActionRow,
-                                {
-                                    width: Math.min(contentWidth * 0.92, 460),
-                                }
-                            ]}
-                        >
-                            <TouchableOpacity
-                                activeOpacity={0.8}
-                                onPress={() => handleOpenMonthCalendar(currentDate || new Date())}
-                                style={[styles.monthTopButton, { backgroundColor: actionButtonColors.lich }]}
-                            >
-                                <View style={styles.cgkpvTopButtonContent}>
-                                    <Ionicons name="calendar-clear-outline" size={20} color="#fff" />
-                                    <Text numberOfLines={1} style={styles.cgkpvTopButtonText}>Lịch</Text>
-                                </View>
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                                activeOpacity={0.8}
-                                disabled={isCurrentDayToday}
-                                onPress={isCurrentDayToday ? undefined : handleGoToToday}
-                                style={[
-                                    styles.todayTopButton,
-                                    { backgroundColor: actionButtonColors.homNay },
-                                    isCurrentDayToday && [styles.todayTopButtonDisabled, { backgroundColor: actionButtonColors.homNayDisabled }]
-                                ]}
-                            >
-                                <View style={styles.cgkpvTopButtonContent}>
-                                    <Ionicons name="today-outline" size={20} color="#fff" />
-                                    <Text numberOfLines={1} style={styles.cgkpvTopButtonText}>Hôm nay</Text>
-                                </View>
-                            </TouchableOpacity>
+                    {allDays.map((day, i) => (
+                        <View key={`${day.date}-${i}`} style={{ flex: 0 }}>
+                            <DayCard
+                                item={day}
+                                insets={insets}
+                                topNavigatorOffset={androidTopNavigatorOffset}
+                                setSelectedLe={setSelectedLe}
+                                setModalVisible={setModalVisible}
+                                middleBlockReservedSpace={middleBlockReservedSpace}
+                                actionButtonColors={actionButtonColors}
+                                onCardHeightChange={handleDayCardHeightChange}
+                            />
                         </View>
+                    ))}
+                </PagerView>
 
-                        <View
-                            style={[
-                                styles.middleBlock,
-                                {
-                                    width: Math.min(contentWidth * 0.92, 460),
-                                }
-                            ]}
-                        >
-                            <View style={styles.middleBlockHeader}>
-                                <Text style={styles.middleBlockTitle}>Tiện ích </Text>
-                            </View>
-                            {showUtilitySwipeHint && (
-                                <Text style={styles.utilitySwipeHintText}>
-                                    Vuốt ngang để xem thêm tiện ích
-                                </Text>
-                            )}
-                            <ScrollView
-                                horizontal
-                                nestedScrollEnabled
-                                showsHorizontalScrollIndicator={false}
-                                contentContainerStyle={styles.middleScrollContent}
-                            >
-                                {quickUtilities.map((utility) => {
-                                    return (
-                                        <View
-                                            key={utility.id}
-                                            style={styles.middleItem}
-                                        >
-                                            <TouchableOpacity
-                                                activeOpacity={0.8}
-                                                onPress={() => handleOpenQuickUtility(utility)}
-                                                style={styles.middleButton}
+                <View
+                    style={[
+                        styles.externalActionRow,
+                        {
+                            width: Math.min(contentWidth * 0.92, 460),
+                        }
+                    ]}
+                >
+                    <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => handleOpenMonthCalendar(currentDate || new Date())}
+                        style={[styles.monthTopButton, { backgroundColor: actionButtonColors.lich }]}
+                    >
+                        <View style={styles.cgkpvTopButtonContent}>
+                            <Ionicons name="calendar-clear-outline" size={20} color="#fff" />
+                            <Text numberOfLines={1} style={styles.cgkpvTopButtonText}>Lịch</Text>
+                        </View>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        activeOpacity={0.8}
+                        disabled={isCurrentDayToday}
+                        onPress={isCurrentDayToday ? undefined : handleGoToToday}
+                        style={[
+                            styles.todayTopButton,
+                            { backgroundColor: actionButtonColors.homNay },
+                            isCurrentDayToday && [styles.todayTopButtonDisabled, { backgroundColor: actionButtonColors.homNayDisabled }]
+                        ]}
+                    >
+                        <View style={styles.cgkpvTopButtonContent}>
+                            <Ionicons name="today-outline" size={20} color="#fff" />
+                            <Text numberOfLines={1} style={styles.cgkpvTopButtonText}>Hôm nay</Text>
+                        </View>
+                    </TouchableOpacity>
+                </View>
+
+                <View
+                    style={[
+                        styles.middleBlock,
+                        {
+                            width: Math.min(contentWidth * 0.92, 460),
+                        }
+                    ]}
+                >
+                    <View style={styles.middleBlockHeader}>
+                        <Text style={styles.middleBlockTitle}>Tiện ích </Text>
+                    </View>
+                    {showUtilitySwipeHint && (
+                        <Text style={styles.utilitySwipeHintText}>
+                            Vuốt ngang để xem thêm tiện ích
+                        </Text>
+                    )}
+                    <ScrollView
+                        horizontal
+                        nestedScrollEnabled
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.middleScrollContent}
+                    >
+                        {quickUtilities.map((utility) => {
+                            return (
+                                <View
+                                    key={utility.id}
+                                    style={styles.middleItem}
+                                >
+                                    <TouchableOpacity
+                                        activeOpacity={0.8}
+                                        onPress={() => handleOpenQuickUtility(utility)}
+                                        style={styles.middleButton}
+                                    >
+                                        <View style={styles.middleButtonContentInline}>
+                                            <View
+                                                style={[
+                                                    styles.middleButtonIconSquare,
+                                                    utility.iconBackgroundColor ? { backgroundColor: utility.iconBackgroundColor } : null,
+                                                ]}
                                             >
-                                                <View style={styles.middleButtonContentInline}>
-                                                    <View
-                                                        style={[
-                                                            styles.middleButtonIconSquare,
-                                                            utility.iconBackgroundColor ? { backgroundColor: utility.iconBackgroundColor } : null,
-                                                        ]}
-                                                    >
-                                                        <Ionicons name={utility.icon} size={20} color="#fff" style={styles.middleButtonIcon} />
-                                                    </View>
-                                                    <Text numberOfLines={2} ellipsizeMode="tail" style={[styles.middleButtonText, { fontSize: middleButtonFontSize }]}>{utility.title}</Text>
-                                                </View>
-                                            </TouchableOpacity>
+                                                <Ionicons name={utility.icon} size={20} color="#fff" style={styles.middleButtonIcon} />
+                                            </View>
+                                            <Text numberOfLines={2} ellipsizeMode="tail" style={[styles.middleButtonText, { fontSize: middleButtonFontSize }]}>{utility.title}</Text>
                                         </View>
-                                    );
-                                })}
-                            </ScrollView>
-                        </View>
+                                    </TouchableOpacity>
+                                </View>
+                            );
+                        })}
+                    </ScrollView>
+                </View>
 
-                        <MonthCalendarModal
-                            visible={monthModalVisible}
-                            onClose={() => setMonthModalVisible(false)}
-                            insets={insets}
-                            GENERATED_MONTHS={generatedMonths}
-                            monthPagerIndex={monthPagerIndex}
-                            setMonthPagerIndex={setMonthPagerIndex}
-                            clickedDate={clickedDate}
-                            setClickedDate={handleDayPress}
-                            yearData={yearData}
-                            fullDayData={fullDayData}
-                            loadingDay={loadingDay}
-                            fontScale={fontScale}
-                            setFontScale={setFontScale}
-                            darkMode={darkMode}
-                            setDarkMode={setDarkMode}
-                        />
+                <MonthCalendarModal
+                    visible={monthModalVisible}
+                    onClose={() => setMonthModalVisible(false)}
+                    insets={insets}
+                    GENERATED_MONTHS={generatedMonths}
+                    monthPagerIndex={monthPagerIndex}
+                    setMonthPagerIndex={setMonthPagerIndex}
+                    clickedDate={clickedDate}
+                    setClickedDate={handleDayPress}
+                    yearData={yearData}
+                    fullDayData={fullDayData}
+                    loadingDay={loadingDay}
+                    fontScale={fontScale}
+                    setFontScale={setFontScale}
+                    darkMode={darkMode}
+                    setDarkMode={setDarkMode}
+                />
 
-                        <Modal animationType="slide" visible={modalVisible}>
-                            <View style={[styles.modalContainer, { paddingTop: insets.top, backgroundColor: modalColors.bg }]}>
-                                <StatusBar barStyle={darkMode ? "light-content" : "dark-content"} />
-                                <View style={[styles.controlBar, { backgroundColor: modalColors.controlBg, borderBottomColor: modalColors.border }]}>
+                <Modal animationType="slide" visible={modalVisible}>
+                    <View style={[styles.modalContainer, { paddingTop: insets.top, backgroundColor: modalColors.bg }]}>
+                        <StatusBar barStyle={darkMode ? "light-content" : "dark-content"} />
+                        <View style={[styles.controlBar, { backgroundColor: modalColors.controlBg, borderBottomColor: modalColors.border }]}>
                                     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                                         <TouchableOpacity onPress={() => { const s = Math.max(0.8, fontScale - 0.1); setFontScale(s); AsyncStorage.setItem(FONT_SCALE_KEY, s.toString()) }}><Text style={{ fontSize: 20, color: modalColors.text, padding: 5 }}>A-</Text></TouchableOpacity>
                                         <Text style={{ marginHorizontal: 10, color: modalColors.text }}>{Math.round(fontScale * 100)}%</Text>
@@ -1390,14 +1293,13 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                                 </ScrollView>
                             </View>
                         </Modal>
-                </ScrollView>
             </ImageBackground>
         </View>
     );
 });
 
 const styles = StyleSheet.create({
-    container: { flex: 1 },
+    container: { flex: 0, flexDirection: 'column' },
     screenScroll: { flex: 1 },
     screenScrollContent: {
         alignItems: 'center',
@@ -1405,8 +1307,8 @@ const styles = StyleSheet.create({
     },
     mainPager: { width: '100%' },
     loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    page: { flex: 1, alignItems: 'center', justifyContent: 'flex-start' },
-    topBlock: { width: '100%', backgroundColor: 'rgba(255,255,255,0.75)', padding: 20, alignItems: 'center', borderTopLeftRadius: 30, borderTopRightRadius: 30 },
+    page: { width: '100%', flex: 0, alignItems: 'center', justifyContent: 'flex-start' },
+    topBlock: { width: '100%', flex: 0, backgroundColor: 'rgba(255,255,255,0.75)', padding: 20, alignItems: 'center', borderTopLeftRadius: 30, borderTopRightRadius: 30 },
     topMainRow: { width: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
     topActionRow: {
         marginTop: 10,
@@ -1418,6 +1320,7 @@ const styles = StyleSheet.create({
         columnGap: 6,
     },
     externalActionRow: {
+        flex: 0,
         alignSelf: 'center',
         flexDirection: 'row',
         alignItems: 'center',
@@ -1485,20 +1388,23 @@ const styles = StyleSheet.create({
     lunarText: { fontSize: 18, color: "#fff" },
     lunarDateHighlight: { fontSize: 18, color: '#c0392b', fontWeight: 'bold' },
 
-    bottomBlock: { width: '100%', minHeight: 200, backgroundColor: 'rgba(255, 255, 255, 0.8)', paddingTop: 10, flexShrink: 0, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, alignItems: 'center' },
-    // Bỏ height cố định để ưu tiên chiều cao động từ inline style
-    pagerLe: { width: '100%' },
-    lePageScroll: { width: '100%' },
-    lePage: { padding: 15, borderRadius: 16, justifyContent: 'flex-start' },
-    titleText: { fontSize: 20, fontWeight: 'bold', textAlign: 'center', color: '#c0392b' },
+    bottomBlock: { width: '100%', flex: 0, flexShrink: 0, borderBottomLeftRadius: 30, borderBottomRightRadius: 30, alignItems: 'center', paddingTop: 10, backgroundColor: 'rgba(255, 255, 255, 0.8)' },
+    leListContainer: { width: '100%', flex: 0 },
+    leListContent: { paddingHorizontal: 0, paddingVertical: 0, gap: 0 },
+    lePage: { borderRadius: 0, justifyContent: 'flex-start', paddingHorizontal: 15, borderBottomWidth: 0 },
+    leItemSeparator: { height: 1, backgroundColor: '#d4d4d4', marginHorizontal: 15 },
+    titleText: { fontSize: 20, fontWeight: 'bold', textAlign: 'center', color: '#c0392b', marginBottom: 4 },
+    leItemRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 8 },
+    leItemLeftCol: { alignItems: 'center', flex: 0 },
+    leItemRightCol: { flex: 1, marginLeft: 12, justifyContent: 'center', alignItems: 'center' },
     infoRow: { alignItems: 'center' },
-    aoLeIcon: { width: 40, height: 40, marginVertical: 10 },
+    aoLeIcon: { width: 40, height: 40, marginBottom: 6 },
     tag: { backgroundColor: '#2980b9', padding: 5, borderRadius: 6 },
     tagText: { color: '#fff', fontSize: 11, fontWeight: 'bold' },
     summaryContainer: { paddingHorizontal: 10 },
-    summaryText: { textAlign: 'center', marginTop: 10, fontSize: 14 },
+    summaryText: { textAlign: 'center', fontSize: 14, marginTop: 4 },
     highlightText: { color: '#555' },
-    dotsContainer: { flexDirection: 'row', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 10 },
+    dotsContainer: { flexDirection: 'row', justifyContent: 'center', paddingVertical: 8, paddingHorizontal: 10, width: '100%' },
     dot: { width: 7, height: 7, borderRadius: 3.5, margin: 3 },
     activeDot: { backgroundColor: '#c0392b', width: 16 },
     inactiveDot: { backgroundColor: '#ccc' },
@@ -1519,7 +1425,6 @@ const styles = StyleSheet.create({
     sectionTitle: { fontWeight: 'bold', marginBottom: 5 },
 
     container_x: {
-        flex: 1,
         alignItems: 'center',
     },
 
@@ -1661,9 +1566,9 @@ const styles = StyleSheet.create({
         letterSpacing: 0.8,
     },
     middleBlock: {
+        flex: 0,
         backgroundColor: 'rgba(255, 250, 207, 0.99)',
         borderRadius: 15,
-        height: 165,
         paddingTop: 10,
         paddingHorizontal: 8,
         paddingVertical: 8,
