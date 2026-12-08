@@ -1067,6 +1067,20 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
         setMonthModalVisible(true);
     };
 
+    useEffect(() => {
+        if (loading || initialIndex < 0 || !allDays.length || !pagerRef.current) return;
+        
+        const currentPage = pagerRef.current?.getCurrentPage?.() || currentDayIndex;
+        if (currentPage !== initialIndex) {
+            if (pagerRef.current?.setPageWithoutAnimation) {
+                pagerRef.current.setPageWithoutAnimation(initialIndex);
+            } else {
+                pagerRef.current?.setPage(initialIndex);
+            }
+            setCurrentDayIndex(initialIndex);
+        }
+    }, [loading, initialIndex, allDays.length]);
+
     if (loading) return <View style={styles.loadingContainer}><ActivityIndicator size="large" color="#007AFF" /></View>;
 
     return (
