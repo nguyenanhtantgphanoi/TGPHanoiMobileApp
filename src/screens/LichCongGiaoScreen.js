@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useImperativeHandle, forwardRef, useMemo, memo } from 'react';
+import React, { useCallback, useEffect, useState, useRef, useImperativeHandle, forwardRef, useMemo, memo } from 'react';
 import {
     Animated,
     ImageBackground,
@@ -106,23 +106,21 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
     const navigation = useNavigation();
     const { width: screenWidth, height: screenHeight } = useWindowDimensions();
     const dateObj = parseLocalCalendarDate(item.date) || new Date();
+    const dayKey = toLocalDateKey(item?.date);
     const daysOfWeek = ['Chúa Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
     const solar = Solar.fromYmd(dateObj.getFullYear(), dateObj.getMonth() + 1, dateObj.getDate());
     const lunar = solar.getLunar();
     const listLe = useMemo(() => item.arr_cac_le?.length ? item.arr_cac_le : [item], [item.arr_cac_le, item]);
     const hasXuChauLuot = Boolean(item?.xu_chau_luot?.trim());
     const resolvedActionButtonColors = actionButtonColors || DEFAULT_ACTION_BUTTON_COLORS;
+    const lastReportedHeightRef = useRef(0);
 
-    const [activeLeIndex, setActiveLeIndex] = useState(0);
-    const [xuChauLuotMeasuredHeight, setXuChauLuotMeasuredHeight] = useState(0);
-    const [dotsMeasuredHeight, setDotsMeasuredHeight] = useState(0);
 
     const isVerySmall = screenWidth <= 320;
     const isNarrow = screenWidth < 360;
     const isVeryShort = screenHeight < 680;
     const isCompactHeight = screenHeight < 760;
     const responsiveTopWidth = Math.min(screenWidth * (isVerySmall ? 0.98 : (isNarrow ? 0.94 : 0.9)), 460);
-    const responsiveBottomWidth = Math.min(screenWidth * (isVerySmall ? 0.99 : (isNarrow ? 0.96 : 0.92)), 480);
     const dayFontSize = isVeryShort ? 54 : (isCompactHeight ? 70 : (isNarrow ? 88 : 100));
     const dayNameFontSize = isVerySmall ? 16 : (isNarrow ? 19 : 24);
     const monthYearFontSize = isVerySmall ? 12 : (isNarrow ? 14 : 18);
@@ -136,31 +134,6 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
     const adjustedMonthYearFontSize = Math.max(11, Math.round(monthYearFontSize * topRowScale));
     const adjustedLunarFontSize = Math.max(11, Math.round(lunarFontSize * topRowScale));
     const bottomMargin = Math.max(5, middleBlockReservedSpace || 0);
-
-    const estimateTextHeight = (text, fontSize, lineHeight, maxWidth, avgCharWidthRatio = 0.52) => {
-        const safeText = String(text || '').trim();
-        if (!safeText) return 0;
-        const charsPerLine = Math.max(8, Math.floor(maxWidth / Math.max(1, fontSize * avgCharWidthRatio)));
-        const paragraphs = safeText.split(/\n+/);
-        const estimatedLines = paragraphs.reduce((sum, paragraph) => {
-            const normalized = paragraph.replace(/\s+/g, ' ').trim();
-            if (!normalized) return sum + 1;
-            return sum + Math.max(1, Math.ceil(normalized.length / charsPerLine));
-        }, 0);
-        return estimatedLines * lineHeight;
-    };
-
-    const xuChauLuotText = hasXuChauLuot ? `${item.xu_chau_luot.trim()} Chầu Mình Thánh` : '';
-    const xuChauLuotTextWidth = Math.max(150, responsiveBottomWidth - 30);
-    const estimatedXuChauLuotHeight = hasXuChauLuot
-        ? Math.max(34, Math.ceil(estimateTextHeight(xuChauLuotText, 15, 22, xuChauLuotTextWidth, 0.52))) + 24
-        : 0;
-    const reservedXuChauLuotHeight = hasXuChauLuot
-        ? Math.max(estimatedXuChauLuotHeight, xuChauLuotMeasuredHeight)
-        : 0;
-    const reservedDotsHeight = listLe.length > 1
-        ? Math.max(18, dotsMeasuredHeight)
-        : 0;
 
     const scaledTitleFontSize = isVerySmall ? 17 : 20;
     const scaledSummaryFontSize = isVerySmall ? 14 : 16;
@@ -179,9 +152,13 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
             ]}
             onLayout={(event) => {
                 const measuredHeight = Math.ceil(event.nativeEvent.layout.height || 0);
-                if (measuredHeight && onCardHeightChange) {
-                    onCardHeightChange(item.date, measuredHeight + DAYCARD_LAST_ELEMENT_EXTRA_PADDING);
-                }
+                const nextHeight = measuredHeight + DAYCARD_LAST_ELEMENT_EXTRA_PADDING;
+                if (!dayKey || !nextHeight || !onCardHeightChange) return;
+
+                if (Math.abs(nextHeight - lastReportedHeightRef.current) < 1) return;
+
+                lastReportedHeightRef.current = nextHeight;
+                onCardHeightChange(dayKey, nextHeight);
             }}
         >
             <View
@@ -268,9 +245,13 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
                     ItemSeparatorComponent={() => <View style={styles.leItemSeparator} />}
                     renderItem={({ item: le, index: idx }) => {
                         const displayTitle = le.title;
-                        const displayBd1 = (idx === 0 && item.bd_1) ? item.bd_1 : (le.ban_van?.bd1_le_trich_tu || le.bd_1);
-                        const displayBd2 = (idx === 0 && item.bd_2) ? item.bd_2 : (le.ban_van?.bd2_trich_tu || le.bd_2);
-                        const displayTm = (idx === 0 && item.tin_mung) ? item.tin_mung : (le.ban_van?.phuc_am_trich_tu || le.tin_mung);
+                        // const displayBd1 = (idx === 0 && item.bd_1) ? item.bd_1 : (le.ban_van?.bd1_le_trich_tu || le.bd_1);
+                        // const displayBd2 = (idx === 0 && item.bd_2) ? item.bd_2 : (le.ban_van?.bd2_trich_tu || le.bd_2);
+                        // const displayTm = (idx === 0 && item.tin_mung) ? item.tin_mung : (le.ban_van?.phuc_am_trich_tu || le.tin_mung);
+
+                        const displayBd1 = (le.ban_van?.bd1_le_trich_tu || le.bd_1);
+                        const displayBd2 = (le.ban_van?.bd2_trich_tu || le.bd_2);
+                        const displayTm = (le.ban_van?.phuc_am_trich_tu || le.tin_mung);
                         const displaySummary = `${displayBd1 || ''}${displayBd2 ? `; ${displayBd2}` : ""}${displayTm ? `; ${displayTm}` : ""}`.trim();
                         const displayQuote = le.ban_van?.cau_phuc_am_tom_gon || (le.cau_loi_chua ? `"${le.cau_loi_chua}"` : "");
                         const isLeItemEmpty = !String(displayTitle || '').trim() && !displaySummary && !displayQuote;
@@ -324,10 +305,6 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
                             styles.chauLuotContainer,
                             { paddingBottom: 8 + DAYCARD_LAST_ELEMENT_EXTRA_PADDING },
                         ]}
-                        onLayout={(event) => {
-                            const h = Math.ceil(event.nativeEvent.layout.height || 0);
-                            if (h && h !== xuChauLuotMeasuredHeight) setXuChauLuotMeasuredHeight(h);
-                        }}
                     >
                         <Text style={styles.chauLuotText}>
                             <Image style={{ height: 30, width: 30 }} source={require('../../assets/images/monstrance_1.png')} />
@@ -1038,14 +1015,29 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
     const middleButtonFontSize = screenHeight < 720 ? 12 : 13;
 
     useEffect(() => {
-        setDayCardHeights({});
+        setDayCardHeights((prev) => {
+            const validDayKeys = new Set(allDays.map(day => day?.date).filter(Boolean));
+            const next = {};
+            let changed = false;
+
+            Object.entries(prev).forEach(([dayKey, measuredHeight]) => {
+                if (validDayKeys.has(dayKey)) {
+                    next[dayKey] = measuredHeight;
+                } else {
+                    changed = true;
+                }
+            });
+
+            return changed ? next : prev;
+        });
     }, [allDays]);
+
+    const currentDayKey = allDays[currentDayIndex]?.date || '';
+    const currentDayMeasuredHeight = currentDayKey ? dayCardHeights[currentDayKey] : null;
 
     useEffect(() => {
         const defaultHeight = Math.max(screenHeight * 0.75, 500);
-        const currentDayKey = allDays[currentDayIndex]?.date;
-        const measuredDayHeight = currentDayKey ? dayCardHeights[currentDayKey] : null;
-        const nextHeight = measuredDayHeight || defaultHeight;
+        const nextHeight = currentDayMeasuredHeight || defaultHeight;
 
         if (nextHeight === pagerHeightRef.current) return;
 
@@ -1056,15 +1048,21 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
             duration: PAGER_HEIGHT_ANIMATION_DURATION_MS,
             useNativeDriver: false,
         }).start();
-    }, [allDays, currentDayIndex, dayCardHeights, screenHeight, animatedPagerHeight]);
+    }, [currentDayMeasuredHeight, screenHeight, animatedPagerHeight]);
 
-    const handleDayCardHeightChange = (dayKey, measuredHeight) => {
-        if (!dayKey || !measuredHeight) return;
+    const handleDayCardHeightChange = useCallback((dayKey, measuredHeight) => {
+        if (!dayKey || !Number.isFinite(measuredHeight)) return;
+        const normalizedHeight = Math.max(0, Math.ceil(measuredHeight));
+
         setDayCardHeights((prev) => {
-            if (prev[dayKey] === measuredHeight) return prev;
-            return { ...prev, [dayKey]: measuredHeight };
+            const prevHeight = prev[dayKey];
+            if (typeof prevHeight === 'number' && Math.abs(prevHeight - normalizedHeight) < 1) {
+                return prev;
+            }
+
+            return { ...prev, [dayKey]: normalizedHeight };
         });
-    };
+    }, []);
 
     const handleOpenQuickUtility = (item) => {
         if (!item) return;

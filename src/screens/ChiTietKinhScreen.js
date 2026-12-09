@@ -350,7 +350,6 @@ export default function ChiTietKinhScreen({ route, navigation }) {
         <View style={{ flex: 1, backgroundColor: colors.bg }}>
             <StatusBar
                 barStyle={darkMode ? "light-content" : "dark-content"}
-                backgroundColor={colors.bg}
             />
 
             <SafeAreaView edges={["top"]} style={{ backgroundColor: colors.bg }} />

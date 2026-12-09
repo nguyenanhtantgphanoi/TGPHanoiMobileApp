@@ -266,7 +266,7 @@ export default function NewsScreen({ navigation }) {
 
     return (
         <View style={[styles.container, { paddingTop: androidTopSpacing }]}> 
-            <StatusBar barStyle="dark-content" backgroundColor="#fff" />
+            <StatusBar barStyle="dark-content" />
             <View style={styles.fixedHeader}>
                 {/* <Text style={styles.headerTitle}>Tin Tức TGP Hà Nội</Text> */}
                 <Image source={require('../../assets/icon-tgp.png')} style={{ width: 50, height: 50 }} />
