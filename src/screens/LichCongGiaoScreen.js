@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef, useImperativeHandle, forwardRef, useMemo, memo } from 'react';
 import {
+    Animated,
     ImageBackground,
     StyleSheet,
     Text,
@@ -37,6 +38,8 @@ const CALENDAR_YEAR_CACHE_KEY = "@lich_cong_giao_calendar_year_cache";
 const DAYCARD_VERSION_KEY = 'lichCongGiaoDaycardVersion';
 const CALENDAR_YEAR_VERSION_KEY = 'lichCongGiaoYearVersion';
 const DAYCARD_CACHE_TTL_MS = 50*24 * 60 * 60 * 1000;
+const DAYCARD_LAST_ELEMENT_EXTRA_PADDING = 12;
+const PAGER_HEIGHT_ANIMATION_DURATION_MS = 300;
 const BACKGROUND_DAYCARD_OFFSETS = [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 const QUICK_UTILITY_API_URL = 'https://mapp.tgphanoi.org/get-quick-utilities-v2';
 const LICH_CONG_GIAO_UPDATED_AT_API_URL = 'https://mapp.tgphanoi.org/get-lich-cong-giao-updated-at';
@@ -177,7 +180,7 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
             onLayout={(event) => {
                 const measuredHeight = Math.ceil(event.nativeEvent.layout.height || 0);
                 if (measuredHeight && onCardHeightChange) {
-                    onCardHeightChange(item.date, measuredHeight);
+                    onCardHeightChange(item.date, measuredHeight + DAYCARD_LAST_ELEMENT_EXTRA_PADDING);
                 }
             }}
         >
@@ -258,7 +261,10 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
                     data={listLe}
                     keyExtractor={(_, idx) => `le-sub-item-${idx}`}
                     style={styles.leListContainer}
-                    contentContainerStyle={styles.leListContent}
+                    contentContainerStyle={[
+                        styles.leListContent,
+                        !hasXuChauLuot && { paddingBottom: DAYCARD_LAST_ELEMENT_EXTRA_PADDING },
+                    ]}
                     ItemSeparatorComponent={() => <View style={styles.leItemSeparator} />}
                     renderItem={({ item: le, index: idx }) => {
                         const displayTitle = le.title;
@@ -314,7 +320,10 @@ const DayCard = memo(({ item, insets, topNavigatorOffset, setSelectedLe, setModa
                 />
                 {hasXuChauLuot && (
                     <View
-                        style={styles.chauLuotContainer}
+                        style={[
+                            styles.chauLuotContainer,
+                            { paddingBottom: 8 + DAYCARD_LAST_ELEMENT_EXTRA_PADDING },
+                        ]}
                         onLayout={(event) => {
                             const h = Math.ceil(event.nativeEvent.layout.height || 0);
                             if (h && h !== xuChauLuotMeasuredHeight) setXuChauLuotMeasuredHeight(h);
@@ -360,6 +369,8 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
     const [quickUtilityHtmlContent, setQuickUtilityHtmlContent] = useState('');
     const [showUtilitySwipeHint, setShowUtilitySwipeHint] = useState(false);
     const [dayCardHeights, setDayCardHeights] = useState({});
+    const animatedPagerHeight = useRef(new Animated.Value(Math.max(screenHeight * 0.75, 500))).current;
+    const pagerHeightRef = useRef(Math.max(screenHeight * 0.75, 500));
     const updatedAtCheckedDayKeysRef = useRef(new Set());
     const dataVersionsPromiseRef = useRef(null);
     const dataVersionsRef = useRef(null);
@@ -1030,6 +1041,23 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
         setDayCardHeights({});
     }, [allDays]);
 
+    useEffect(() => {
+        const defaultHeight = Math.max(screenHeight * 0.75, 500);
+        const currentDayKey = allDays[currentDayIndex]?.date;
+        const measuredDayHeight = currentDayKey ? dayCardHeights[currentDayKey] : null;
+        const nextHeight = measuredDayHeight || defaultHeight;
+
+        if (nextHeight === pagerHeightRef.current) return;
+
+        pagerHeightRef.current = nextHeight;
+        animatedPagerHeight.stopAnimation();
+        Animated.timing(animatedPagerHeight, {
+            toValue: nextHeight,
+            duration: PAGER_HEIGHT_ANIMATION_DURATION_MS,
+            useNativeDriver: false,
+        }).start();
+    }, [allDays, currentDayIndex, dayCardHeights, screenHeight, animatedPagerHeight]);
+
     const handleDayCardHeightChange = (dayKey, measuredHeight) => {
         if (!dayKey || !measuredHeight) return;
         setDayCardHeights((prev) => {
@@ -1084,56 +1112,62 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
     if (loading) return <View style={styles.loadingContainer}><ActivityIndicator size="large" color="#007AFF" /></View>;
 
     return (
-        <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
-            <ImageBackground source={require('../../assets/images/11.jpg')} style={styles.container}>
-                <PagerView
-                    ref={pagerRef}
+        <View style={styles.screenRoot}>
+            <ImageBackground
+                source={require('../../assets/images/11.jpg')}
+                style={styles.fixedBackground}
+                resizeMode="cover"
+            />
+            <ScrollView
+                style={styles.foregroundScroll}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.foregroundScrollContent}
+            >
+                <View style={styles.container}>
+                <Animated.View
                     style={[
                         styles.mainPager,
                         {
-                            height: (allDays[currentDayIndex]?.date && dayCardHeights[allDays[currentDayIndex].date])
-                                ? dayCardHeights[allDays[currentDayIndex].date]
-                                : Math.max(screenHeight * 0.75, 500)
+                            height: animatedPagerHeight
                         }
                     ]}
-                    initialPage={initialIndex}
-                    offscreenPageLimit={1}
-                    onPageScrollStateChanged={(e) => {
-                        if (e?.nativeEvent?.pageScrollState === 'dragging') {
-                            hasUserDraggedPagerRef.current = true;
-                        }
-                    }}
-                    onPageSelected={(e) => {
-                        const nextIndex = e.nativeEvent.position;
-                        setCurrentDayIndex(nextIndex);
-                        const nextDayKey = allDays[nextIndex]?.date;
-                        currentDayKeyRef.current = nextDayKey || currentDayKeyRef.current;
-                    }}
                 >
-                    {allDays.map((day, i) => (
-                        <View 
-                            key={`${day.date}-${i}`} 
-                            style={{ flex: 0, width: '100%', alignItems: 'center', paddingBottom: 20 }}
-                            onLayout={(event) => {
-                                const height = Math.ceil(event.nativeEvent.layout.height || 0);
-                                if (height) {
-                                    handleDayCardHeightChange(day.date, height);
-                                }
-                            }}
-                        >
-                            <DayCard
-                                item={day}
-                                insets={insets}
-                                topNavigatorOffset={androidTopNavigatorOffset}
-                                setSelectedLe={setSelectedLe}
-                                setModalVisible={setModalVisible}
-                                middleBlockReservedSpace={middleBlockReservedSpace}
-                                actionButtonColors={actionButtonColors}
-                                onCardHeightChange={handleDayCardHeightChange}
-                            />
-                        </View>
-                    ))}
-                </PagerView>
+                    <PagerView
+                        ref={pagerRef}
+                        style={styles.mainPagerContent}
+                        initialPage={initialIndex}
+                        offscreenPageLimit={1}
+                        onPageScrollStateChanged={(e) => {
+                            if (e?.nativeEvent?.pageScrollState === 'dragging') {
+                                hasUserDraggedPagerRef.current = true;
+                            }
+                        }}
+                        onPageSelected={(e) => {
+                            const nextIndex = e.nativeEvent.position;
+                            setCurrentDayIndex(nextIndex);
+                            const nextDayKey = allDays[nextIndex]?.date;
+                            currentDayKeyRef.current = nextDayKey || currentDayKeyRef.current;
+                        }}
+                    >
+                        {allDays.map((day, i) => (
+                            <View
+                                key={`${day.date}-${i}`}
+                                style={{ flex: 0, width: '100%', alignItems: 'center', paddingBottom: 20 }}
+                            >
+                                <DayCard
+                                    item={day}
+                                    insets={insets}
+                                    topNavigatorOffset={androidTopNavigatorOffset}
+                                    setSelectedLe={setSelectedLe}
+                                    setModalVisible={setModalVisible}
+                                    middleBlockReservedSpace={middleBlockReservedSpace}
+                                    actionButtonColors={actionButtonColors}
+                                    onCardHeightChange={handleDayCardHeightChange}
+                                />
+                            </View>
+                        ))}
+                    </PagerView>
+                </Animated.View>
 
                 <View
                     style={[
@@ -1221,6 +1255,7 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                         })}
                     </ScrollView>
                 </View>
+                <View style={{ height: screenHeight * 0.1 }} />
 
                 <MonthCalendarModal
                     visible={monthModalVisible}
@@ -1318,12 +1353,19 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                                 </ScrollView>
                             </View>
                         </Modal>
-            </ImageBackground>
-        </ScrollView>
+                </View>
+            </ScrollView>
+        </View>
     );
 });
 
 const styles = StyleSheet.create({
+    screenRoot: { flex: 1 },
+    fixedBackground: {
+        ...StyleSheet.absoluteFillObject,
+    },
+    foregroundScroll: { flex: 1 },
+    foregroundScrollContent: { flexGrow: 1 },
     container: { flex: 1, flexDirection: 'column' },
     screenScroll: { flex: 1 },
     screenScrollContent: {
@@ -1331,6 +1373,7 @@ const styles = StyleSheet.create({
         paddingBottom: 16,
     },
     mainPager: { width: '100%', flex: 0 },
+    mainPagerContent: { width: '100%', flex: 1 },
     loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     page: { width: '100%', flex: 0, alignItems: 'center', justifyContent: 'flex-start' },
     topBlock: { width: '100%', flex: 0, backgroundColor: 'rgba(255,255,255,0.75)', padding: 20, alignItems: 'center', borderTopLeftRadius: 30, borderTopRightRadius: 30 },
@@ -1547,7 +1590,7 @@ const styles = StyleSheet.create({
         backgroundColor: "#f0f7ff",
         padding: 5,
         paddingHorizontal: 15,
-        paddingBottom: 15,
+        paddingBottom: 5,
         textAlign: "justify",
         borderRadius: 24,
         borderTopLeftRadius: 0,
@@ -1592,6 +1635,7 @@ const styles = StyleSheet.create({
     },
     middleBlock: {
         flex: 0,
+        alignSelf: 'center',
         backgroundColor: 'rgba(255, 250, 207, 0.99)',
         borderRadius: 15,
         paddingTop: 10,

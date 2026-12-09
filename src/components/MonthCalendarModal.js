@@ -15,6 +15,7 @@ import {
     KeyboardAvoidingView,
     Platform,
     Alert,
+    Linking,
 } from "react-native";
 import PagerView from "react-native-pager-view";
 import RenderHTML from "react-native-render-html";
@@ -516,8 +517,35 @@ const MonthCalendarModal = ({
             strong: { fontWeight: "bold", color: modalColors.text },
             b: { fontWeight: "bold", color: modalColors.text },
             em: { fontStyle: "italic", color: modalColors.text },
+            i: { fontStyle: "italic", color: modalColors.text },
+            a: { color: "#2980b9", textDecorationLine: "underline" },
         }),
         [fontScale, modalColors],
+    );
+
+    const underTitleTagsStyles = useMemo(
+        () => ({
+            body: {
+                color: "#555",
+                fontSize: 15,
+                lineHeight: 20,
+                textAlign: "center",
+                marginTop: 5,
+            },
+            p: {
+                color: "#555",
+                fontSize: 15,
+                lineHeight: 20,
+                textAlign: "center",
+                marginVertical: 0,
+            },
+            strong: { fontWeight: "bold", color: "#555" },
+            b: { fontWeight: "bold", color: "#555" },
+            em: { fontStyle: "italic", color: "#555" },
+            i: { fontStyle: "italic", color: "#555" },
+            a: { color: "#2980b9", textDecorationLine: "none" },
+        }),
+        [],
     );
 
     const hoursData = Array.from({ length: 24 }, (_, i) =>
@@ -530,6 +558,20 @@ const MonthCalendarModal = ({
     const openReading = (le) => {
         setSelectedLe(le);
         setDetailVisible(true);
+    };
+
+    const openHtmlLink = async (href) => {
+        if (!href) return;
+        try {
+            const canOpen = await Linking.canOpenURL(href);
+            if (!canOpen) {
+                Alert.alert("Không thể mở liên kết", href);
+                return;
+            }
+            await Linking.openURL(href);
+        } catch {
+            Alert.alert("Lỗi", "Không thể mở liên kết lúc này.");
+        }
     };
 
     return (
@@ -679,9 +721,20 @@ const MonthCalendarModal = ({
                                             ))}
                                         </View>
                                     )}
-                                    <Text style={styles.underTitle}>
-                                        {fullDayData?.under_title}
-                                    </Text>
+                                    {fullDayData?.under_title ? (
+                                        <RenderHTML
+                                            contentWidth={contentWidth - 40}
+                                            source={{ html: fullDayData.under_title }}
+                                            tagsStyles={underTitleTagsStyles}
+                                            renderersProps={{
+                                                a: {
+                                                    onPress: (_, href) => openHtmlLink(href),
+                                                },
+                                            }}
+                                        />
+                                    ) : (
+                                        <Text style={styles.underTitle}></Text>
+                                    )}
                                     {fullDayData?.xu_chau_luot && (
                                         <View style={styles.chauLuotContainer}>
                                             <Text style={styles.chauLuotTitle}>⛪ Chầu lượt:</Text>
