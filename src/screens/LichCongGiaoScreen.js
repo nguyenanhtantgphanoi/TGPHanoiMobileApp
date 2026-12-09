@@ -1091,11 +1091,10 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                     style={[
                         styles.mainPager,
                         {
-                            minHeight: 400,
-                        },
-                        allDays[currentDayIndex]?.date && dayCardHeights[allDays[currentDayIndex].date]
-                            ? { height: dayCardHeights[allDays[currentDayIndex].date] }
-                            : {}
+                            height: (allDays[currentDayIndex]?.date && dayCardHeights[allDays[currentDayIndex].date])
+                                ? dayCardHeights[allDays[currentDayIndex].date]
+                                : screenHeight * 0.6
+                        }
                     ]}
                     initialPage={initialIndex}
                     offscreenPageLimit={1}
@@ -1112,7 +1111,7 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                     }}
                 >
                     {allDays.map((day, i) => (
-                        <View key={`${day.date}-${i}`} style={{ flex: 0, width: '100%', alignItems: 'center', paddingBottom: 20, minHeight: 400 }}>
+                        <View key={`${day.date}-${i}`} style={{ flex: 1, width: '100%', alignItems: 'center', paddingBottom: 20 }}>
                             <DayCard
                                 item={day}
                                 insets={insets}
