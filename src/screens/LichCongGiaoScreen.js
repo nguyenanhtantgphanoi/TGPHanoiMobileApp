@@ -1093,7 +1093,7 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                         {
                             height: (allDays[currentDayIndex]?.date && dayCardHeights[allDays[currentDayIndex].date])
                                 ? dayCardHeights[allDays[currentDayIndex].date]
-                                : screenHeight * 0.6
+                                : Math.max(screenHeight * 0.75, 500)
                         }
                     ]}
                     initialPage={initialIndex}
@@ -1111,7 +1111,16 @@ const LichCongGiaoScreen = forwardRef((props, ref) => {
                     }}
                 >
                     {allDays.map((day, i) => (
-                        <View key={`${day.date}-${i}`} style={{ flex: 1, width: '100%', alignItems: 'center', paddingBottom: 20 }}>
+                        <View 
+                            key={`${day.date}-${i}`} 
+                            style={{ flex: 0, width: '100%', alignItems: 'center', paddingBottom: 20 }}
+                            onLayout={(event) => {
+                                const height = Math.ceil(event.nativeEvent.layout.height || 0);
+                                if (height) {
+                                    handleDayCardHeightChange(day.date, height);
+                                }
+                            }}
+                        >
                             <DayCard
                                 item={day}
                                 insets={insets}
